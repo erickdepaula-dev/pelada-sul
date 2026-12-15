@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { Alert, Brand, Card, Chip, TeamCard } from "@/components/ui";
 import { fmtDateTitle } from "@/lib/format";
 import { rpc } from "@/lib/supabase";
-import { Entry, groupBoard, Round, TEAMS } from "@/lib/types";
+import { LineupNames } from "@/components/LineupNames";
+import { Entry, groupBoard, rankLineups, Round, TEAM_META, teamsOf } from "@/lib/types";
 
 type Past = { round: Round; entries: Entry[] };
 
@@ -36,7 +37,13 @@ export default function HistoricoPage() {
               </button>
               {expanded && (
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {TEAMS.map((t) => <TeamCard key={t} team={t} members={g.byTeam[t]} highlightMine={false} />)}
+                  <Champion round={round} entries={entries} />
+                  {g.fixedGks.length > 0 && (
+                    <p className="text-sm sm:col-span-2">🧤 Goleiros fixos: {g.fixedGks.map((e) => e.name).join(" e ")}</p>
+                  )}
+                  {teamsOf(round, g.byTeam).map((t) => (
+                    <TeamCard key={t} team={t} members={g.byTeam[t]} highlightMine={false} gkMode={round.matchup?.gk_mode} />
+                  ))}
                 </div>
               )}
             </Card>
@@ -44,5 +51,20 @@ export default function HistoricoPage() {
         })}
       </div>
     </>
+  );
+}
+
+/** A formação com mais vitórias na semana (a da foto de capa). */
+function Champion({ round, entries }: Past) {
+  const { champion, byPenalty } = rankLineups(round.matchup);
+  if (!champion) return null;
+  return (
+    <div className="rounded-[var(--radius-input)] border border-lime/40 px-3 py-2 sm:col-span-2">
+      <p className="mb-1 text-sm font-semibold text-lime">
+        🏆 Mais vitórias: {TEAM_META[champion.team].label} · {champion.wins} vitória{champion.wins === 1 ? "" : "s"}
+        {byPenalty && " (nos pênaltis)"}
+      </p>
+      <LineupNames lineup={champion} byId={new Map(entries.map((e) => [e.id, e]))} />
+    </div>
   );
 }

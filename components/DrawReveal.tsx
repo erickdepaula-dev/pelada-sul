@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Board, Entry, groupBoard, Team, TEAM_META, TEAMS } from "@/lib/types";
+import { Board, Entry, groupBoard, Matchup, Team, TEAM_META, TEAMS, teamsOf } from "@/lib/types";
 import { Button, Card, SectionTitle, TeamCard, cx } from "./ui";
 
 type Phase = "teams" | "players" | "done";
@@ -20,6 +20,8 @@ const seenKey = (b: Board) => `pelada-sul:revelado:${b.round.id}:${b.round.drawn
 export function DrawReveal({ board }: { board: Board }) {
   const g = useMemo(() => groupBoard(board.entries), [board.entries]);
   const matchup = board.round.matchup ?? null;
+  const teams = useMemo(() => teamsOf(board.round, g.byTeam), [board.round, g]);
+  const gkMode = matchup?.gk_mode;
   const [phase, setPhase] = useState<Phase>("done");
   const [elapsed, setElapsed] = useState(0);
   const [step, setStep] = useState(0);
@@ -27,12 +29,11 @@ export function DrawReveal({ board }: { board: Board }) {
 
   // Ordem de revelação: os goleiros de todos os times, depois o 1º de linha de cada time, e assim por diante.
   const sequence = useMemo(() => {
-    const order: Team[] = matchup ? [...matchup.first, ...matchup.queue] : [...TEAMS];
-    const rows = Math.max(...order.map((t) => g.byTeam[t].length), 0);
+    const rows = Math.max(...teams.map((t) => g.byTeam[t].length), 0);
     const seq: Team[] = [];
-    for (let r = 0; r < rows; r++) for (const t of order) if (g.byTeam[t].length > r) seq.push(t);
+    for (let r = 0; r < rows; r++) for (const t of teams) if (g.byTeam[t].length > r) seq.push(t);
     return seq;
-  }, [g, matchup]);
+  }, [g, teams]);
 
   const start = useCallback(() => {
     setElapsed(0);
@@ -91,6 +92,14 @@ export function DrawReveal({ board }: { board: Board }) {
     <>
       {matchup && <MatchupCard matchup={matchup} spinning={phase === "teams"} elapsed={elapsed} />}
 
+      {gkMode === "fixed" && g.fixedGks.length > 0 && (
+        <Card className="mb-3">
+          <SectionTitle aside={<span className="text-xs text-muted">um em cada gol</span>}>🧤 Goleiros fixos</SectionTitle>
+          <p className="text-[15px] font-semibold">{g.fixedGks.map((e) => e.name).join(" e ")}</p>
+          <p className="mt-1 text-xs text-muted">Não são de nenhum time: ficam no gol o tempo todo.</p>
+        </Card>
+      )}
+
       <div className="mb-4 flex justify-center">
         {animating ? (
           <Button variant="ghost" size="sm" onClick={finish}>
@@ -109,13 +118,14 @@ export function DrawReveal({ board }: { board: Board }) {
         </p>
       ) : (
         <div ref={gridRef} className="mb-4 grid scroll-mt-4 grid-cols-1 gap-3 sm:grid-cols-2" aria-live="polite">
-          {(matchup ? [...matchup.first, ...matchup.queue] : TEAMS).map((t, i) => (
+          {teams.map((t, i) => (
             <TeamCard
               key={t}
               team={t}
               members={g.byTeam[t] as Entry[]}
               index={i}
               visible={phase === "players" ? visibleByTeam[t] : undefined}
+              gkMode={gkMode}
             />
           ))}
         </div>
@@ -129,7 +139,7 @@ function MatchupCard({
   spinning,
   elapsed,
 }: {
-  matchup: { first: Team[]; queue: Team[] };
+  matchup: Matchup;
   spinning: boolean;
   elapsed: number;
 }) {
@@ -147,13 +157,19 @@ function MatchupCard({
         <span className="font-brush text-2xl text-muted">×</span>
         <TeamPill team={shown[1]} settled={settled[1]} big />
       </div>
-      <p className="mt-4 mb-2 text-xs text-muted">Próximos a entrar</p>
-      <div className="flex items-center justify-center gap-3">
-        <span className="text-sm text-muted">1º</span>
-        <TeamPill team={shown[2]} settled={settled[2]} />
-        <span className="ml-2 text-sm text-muted">2º</span>
-        <TeamPill team={shown[3]} settled={settled[3]} />
-      </div>
+      {slots.length > 2 && (
+        <>
+          <p className="mt-4 mb-2 text-xs text-muted">Próximos a entrar</p>
+          <div className="flex items-center justify-center gap-3">
+            {slots.slice(2).map((t, i) => (
+              <span key={t} className="inline-flex items-center gap-2">
+                <span className={cx("text-sm text-muted", i > 0 && "ml-2")}>{i + 1}º</span>
+                <TeamPill team={shown[i + 2]} settled={settled[i + 2]} />
+              </span>
+            ))}
+          </div>
+        </>
+      )}
     </Card>
   );
 }

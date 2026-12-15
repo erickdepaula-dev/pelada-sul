@@ -7,6 +7,7 @@ import { rpc, supabase } from "@/lib/supabase";
 const ITEMS = [
   { href: "/", label: "Lista", icon: "📝" },
   { href: "/times", label: "Times", icon: "⚽" },
+  { href: "/vitorias", label: "Vitórias", icon: "🏆" },
   { href: "/historico", label: "Histórico", icon: "🗓️" },
 ];
 const ADMIN_ITEM = { href: "/admin", label: "Admin", icon: "🔒" };
