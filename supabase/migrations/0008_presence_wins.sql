@@ -16,7 +16,7 @@
 
 -- Presente de fato para o jogo: sem controle de presença, todos contam.
 create or replace function _plays(p_attended boolean, p_presence boolean)
-returns boolean language sql immutable as $$ select not coalesce(p_presence, false) or coalesce(p_attended, false) $$;
+returns boolean language sql immutable set search_path = public as $$ select not coalesce(p_presence, false) or coalesce(p_attended, false) $$;
 
 drop function if exists _team_missing(uuid, team, text);
 create or replace function _team_missing(p_round uuid, p_team team, p_mode text, p_presence boolean)
