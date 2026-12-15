@@ -185,7 +185,7 @@ export function TeamCard({
     >
       <header className="flex items-center justify-between px-3 py-2" style={{ background: meta.bg, color: meta.fg }}>
         <h3 className="font-brush text-2xl leading-none">{meta.label}</h3>
-        <span className="text-xs font-semibold opacity-80">{members.length + lent.length} jogadores</span>
+        <span className="text-xs font-semibold opacity-80">{members.filter((m) => !m.absent).length + lent.length} jogadores</span>
       </header>
       <ul className="divide-y divide-line text-[15px]">
         {gkMode !== "fixed" && (
@@ -197,6 +197,7 @@ export function TeamCard({
               <span key={gk.id} className={cx("drop-in font-semibold", highlightMine && gk.mine && "text-lime")}>
                 {gk.name}
                 {gk.team && gk.team !== team && <LentTag team={gk.team} />}
+                {gk.absent && <AbsentTag />}
               </span>
             ) : gkMode === "teams" ? (
               <span className="text-warning italic">Sem goleiro — vem de quem perder</span>
@@ -209,6 +210,7 @@ export function TeamCard({
           i < fieldShown ? (
             <li key={m.id} className={cx("drop-in px-3 py-1.5", highlightMine && m.mine && "font-semibold text-lime")}>
               {m.name}
+              {m.absent && <AbsentTag />}
             </li>
           ) : (
             <li key={`p${i}`} className="px-3 py-1.5" aria-hidden>
@@ -230,6 +232,11 @@ export function TeamCard({
       </ul>
     </article>
   );
+}
+
+/** Sorteio com presença: o jogador ainda não chegou na quadra. */
+function AbsentTag() {
+  return <span className="ml-2 text-xs font-normal text-warning">ainda não chegou</span>;
 }
 
 /** Marca um jogador que está emprestado de outro time. */

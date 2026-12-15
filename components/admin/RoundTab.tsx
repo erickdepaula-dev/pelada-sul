@@ -42,6 +42,7 @@ export function RoundTab({ board, refresh, onOpenCourt }: { board: AdminBoard; r
   // Com 2 ou mais goleiros o sorteio roda sozinho (2 = goleiros fixos); com menos, pede revezamento.
   const gkShort = 2 - g.gks.length;
   const claimedCount = entries.filter((e) => e.payment === "claimed").length;
+  const presentCount = entries.filter((e) => e.slot === "confirmed" && e.attended === true).length;
 
   return (
     <>
@@ -66,6 +67,13 @@ export function RoundTab({ board, refresh, onOpenCourt }: { board: AdminBoard; r
               Mude alguém da linha para o gol (toque no jogador) ou sorteie com revezamento.
             </Alert>
           </div>
+        )}
+        {!drawn && round.status !== "cancelled" && round.status !== "played" && (
+          <p className="mt-3 text-xs text-muted">
+            {presentCount > 0
+              ? `${presentCount} marcado${presentCount > 1 ? "s" : ""} presente${presentCount > 1 ? "s" : ""} na Quadra: o sorteio usa os presentes e quem não chegou vai para o último time.`
+              : "Ninguém marcado presente na Quadra: o sorteio usa todos os confirmados."}
+          </p>
         )}
         {claimedCount > 0 && (
           <div className="mt-3">

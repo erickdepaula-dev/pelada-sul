@@ -23,6 +23,8 @@ export interface Entry {
   team: Team | null;
   /** Goleiro fixo (com 2 goleiros: um em cada gol, sem time). */
   fixed_gk?: boolean;
+  /** Sorteio com presença: ainda não foi marcado presente na quadra (não conta para o time). */
+  absent?: boolean;
   slot: Slot;
   wait_pos: number | null;
   is_monthly: boolean;
@@ -65,8 +67,53 @@ export interface Matchup {
   first: Team[];
   queue: Team[];
   gk_mode?: GkMode;
+  /** O sorteio usou a presença marcada na quadra. */
+  presence?: boolean;
   state?: GameState;
-  games?: { n: number; winner: Team; loser: Team; entering: Team; lent: Partial<Record<Team, string[]>>; at: string }[];
+  games?: {
+    n: number;
+    winner: Team;
+    loser: Team;
+    entering: Team;
+    lent: Partial<Record<Team, string[]>>;
+    /** Jogadores do time que ganhou (a formação), em ordem de id. */
+    winner_lineup?: string[];
+    at: string;
+  }[];
+  /** Formação que ganhou nos pênaltis quando há empate no topo. */
+  penalty?: string[] | null;
+}
+
+/** Uma formação (os jogadores em campo) e quantos jogos ela ganhou. */
+export interface Lineup {
+  key: string;
+  ids: string[];
+  wins: number;
+  /** Cor com que ela ganhou o último jogo. */
+  team: Team;
+}
+
+/**
+ * Vitórias por formação: o time são os jogadores, não a cor. Mudou um jogador, é outro time.
+ * Devolve o ranking, os empatados no topo e o campeão (pelos pênaltis, se o empate foi decidido).
+ */
+export function rankLineups(m: Matchup | null | undefined) {
+  const byKey = new Map<string, Lineup>();
+  for (const g of m?.games ?? []) {
+    if (!g.winner_lineup?.length) continue;
+    const ids = [...g.winner_lineup].sort();
+    const key = ids.join(",");
+    const cur = byKey.get(key) ?? { key, ids, wins: 0, team: g.winner };
+    cur.wins++;
+    cur.team = g.winner;
+    byKey.set(key, cur);
+  }
+  const penaltyKey = m?.penalty ? [...m.penalty].sort().join(",") : null;
+  // Mais vitórias primeiro; no empate, quem ganhou nos pênaltis vem antes.
+  const ranking = [...byKey.values()].sort((a, b) => b.wins - a.wins || Number(b.key === penaltyKey) - Number(a.key === penaltyKey));
+  const top = ranking.filter((l) => l.wins === ranking[0]?.wins);
+  const champion = top.length === 1 ? top[0] : top.find((l) => l.key === penaltyKey) ?? null;
+  return { ranking, top, champion, byPenalty: top.length > 1 && !!champion };
 }
 
 /** Times que entraram no sorteio, na ordem do confronto. */
@@ -77,8 +124,9 @@ export function teamsOf(round: Round, byTeam: Record<Team, Entry[]>): Team[] {
 
 /** Quantos faltam para o time ficar completo (6 de linha + goleiro, quando o goleiro é do time). */
 export function missingIn(members: Entry[], mode: GkMode | undefined) {
-  const field = members.filter((m) => m.position === "field").length;
-  const gk = members.some((m) => m.position === "gk");
+  const playing = members.filter((m) => !m.absent);
+  const field = playing.filter((m) => m.position === "field").length;
+  const gk = playing.some((m) => m.position === "gk");
   return Math.max(0, TEAM_FIELD - field) + (mode === "teams" && !gk ? 1 : 0);
 }
 

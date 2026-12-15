@@ -38,7 +38,9 @@ O WhatsApp nunca aparece para ninguém além dos admins. Cada celular lembra a p
 - Goleiros: com 4, um por time; com 3, um em cada um dos 3 primeiros times e o 4º pega o goleiro de quem perder; com 2, ficam **fixos**, um em cada gol, sem time.
 - Com menos de 2 goleiros o sorteio não roda sozinho: o admin move alguém para o gol ou sorteia com revezamento.
 - O 1º jogo é entre times completos; o incompleto vai para o fim da fila.
+- **Presença:** se o admin marcar quem chegou (aba Quadra) antes do sorteio, só os presentes são sorteados nos blocos de 6 e quem não chegou vai para o último time (e não conta até ser marcado). O modo dos goleiros conta só os goleiros presentes. Sem ninguém marcado, sorteia todos.
 - Na aba **Times**, qualquer pessoa marca "**Time X perdeu**": o perdedor vai para o fim da fila, entra o próximo e, se ele estiver incompleto, o app sorteia entre os jogadores do perdedor quem completa. Dá para desfazer o último jogo.
+- **Vitórias:** a aba **🏆 Vitórias** conta as vitórias de cada **formação** (os jogadores em campo, não a cor: mudou um jogador, é outro time). A formação com mais vitórias é a da foto de capa da semana; empate no topo se decide nos pênaltis e se marca no app. O Histórico mostra o campeão de cada semana.
 - A agenda é semanal e automática: as inscrições fecham no prazo, o sorteio sai no horário, e depois do jogo a semana vai para o **Histórico** e a próxima lista abre sozinha.
 - Para mandar no grupo há a imagem dos times (`/api/share`), o texto pronto e a imagem "como entrar na lista" (`/api/como-funciona`). Ver também a [mensagem pronta para o WhatsApp](docs/mensagem-whatsapp.md).
 

@@ -21,8 +21,8 @@ export function LiveGame({ board, refresh }: { board: Board; refresh: () => Prom
   const membersOf = (t: Team) => board.entries.filter((e) => e.slot === "confirmed" && e.team === t);
   const names = (ids: string[] = []) => ids.map((id) => byId.get(id)).filter((e): e is Entry => !!e);
 
-  // Com só 2 times não há fila: ninguém sai, então o painel não aparece.
-  if (!matchup || !state || state.queue.length === 0 || board.round.status !== "drawn") return null;
+  // Com só 2 times não há fila: ninguém sai, mas o resultado conta para as vitórias.
+  if (!matchup || !state || board.round.status !== "drawn") return null;
 
   const last = matchup.games?.at(-1);
 
@@ -71,20 +71,24 @@ export function LiveGame({ board, refresh }: { board: Board; refresh: () => Prom
         </div>
       )}
 
-      <p className="mt-4 mb-1 text-xs text-muted">Próximos a entrar</p>
-      <p className="flex flex-wrap items-center gap-3 text-sm">
-        {state.queue.map((t, i) => (
-          <span key={t} className="inline-flex items-center gap-1.5">
-            <span className="text-muted">{i + 1}º</span> <TeamDot team={t} /> {TEAM_META[t].label}
-          </span>
-        ))}
-      </p>
+      {state.queue.length > 0 && (
+        <>
+          <p className="mt-4 mb-1 text-xs text-muted">Próximos a entrar</p>
+          <p className="flex flex-wrap items-center gap-3 text-sm">
+            {state.queue.map((t, i) => (
+              <span key={t} className="inline-flex items-center gap-1.5">
+                <span className="text-muted">{i + 1}º</span> <TeamDot team={t} /> {TEAM_META[t].label}
+              </span>
+            ))}
+          </p>
+        </>
+      )}
 
       {last && (
         <div className="mt-4 rounded-[var(--radius-input)] border border-line px-3 py-2 text-sm">
           <p>
-            Jogo {last.n}: o <strong>{TEAM_META[last.loser].label}</strong> perdeu e entrou o{" "}
-            <strong>{TEAM_META[last.entering].label}</strong>.
+            Jogo {last.n}: o <strong>{TEAM_META[last.loser].label}</strong> perdeu
+            {last.entering !== last.loser && <> e entrou o <strong>{TEAM_META[last.entering].label}</strong></>}.
           </p>
           {Object.entries(last.lent).map(([t, ids]) => (
             <p key={t} className="mt-1 text-muted">
