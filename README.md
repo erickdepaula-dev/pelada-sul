@@ -2,7 +2,7 @@
 
 Inscrição e sorteio dos times da pelada semanal da **Igreja Batista Vidas no Colinas (SUL)**: lugar de graças, família de fé.
 
-O pessoal entra pelo link, coloca o nome até o prazo e, na hora marcada, o sistema sorteia sozinho os 4 times (**Preto, Azul, Verde e Amarelo**) e o confronto do primeiro jogo. Sem planilha, sem papelzinho.
+O pessoal entra pelo link, coloca o nome até o prazo e, na hora marcada, o sistema sorteia sozinho os times (até 4: **Preto, Azul, Verde e Amarelo**) e o confronto do primeiro jogo. Sem planilha, sem papelzinho.
 
 > O endereço do app em produção é compartilhado só no grupo da pelada. Para ver funcionando, rode localmente (abaixo) ou publique o seu.
 
@@ -33,8 +33,12 @@ O WhatsApp nunca aparece para ninguém além dos admins. Cada celular lembra a p
 - **Config:** dia e horário do jogo, prazo, sorteio, local, valor, chave Pix e lista de admins.
 
 **Regras do sorteio**
-- Totalmente aleatório: 1 goleiro + 6 de linha por time.
-- Se faltar goleiro, o sorteio não roda sozinho: o admin move alguém para o gol ou sorteia com revezamento.
+- Totalmente aleatório. Time completo = 6 de linha (+ goleiro, quando o goleiro é do time).
+- A linha é sorteada em blocos de 6: com 20 de linha saem 3 times de 6 e um 4º de 2. Com menos de 12, são 2 times divididos ao meio.
+- Goleiros: com 4, um por time; com 3, um em cada um dos 3 primeiros times e o 4º pega o goleiro de quem perder; com 2, ficam **fixos**, um em cada gol, sem time.
+- Com menos de 2 goleiros o sorteio não roda sozinho: o admin move alguém para o gol ou sorteia com revezamento.
+- O 1º jogo é entre times completos; o incompleto vai para o fim da fila.
+- Na aba **Times**, qualquer pessoa marca "**Time X perdeu**": o perdedor vai para o fim da fila, entra o próximo e, se ele estiver incompleto, o app sorteia entre os jogadores do perdedor quem completa. Dá para desfazer o último jogo.
 - A agenda é semanal e automática: as inscrições fecham no prazo, o sorteio sai no horário, e depois do jogo a semana vai para o **Histórico** e a próxima lista abre sozinha.
 - Para mandar no grupo há a imagem dos times (`/api/share`), o texto pronto e a imagem "como entrar na lista" (`/api/como-funciona`). Ver também a [mensagem pronta para o WhatsApp](docs/mensagem-whatsapp.md).
 

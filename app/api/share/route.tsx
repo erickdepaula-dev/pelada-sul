@@ -3,9 +3,9 @@ import { connection } from "next/server";
 import { fmtDateTime } from "@/lib/format";
 import { brandFonts, logoDataUrl } from "@/lib/ogAssets";
 import { rpc } from "@/lib/supabase";
-import { Board, groupBoard, TEAM_META, TEAMS } from "@/lib/types";
+import { Board, groupBoard, missingIn, TEAM_META, teamsOf } from "@/lib/types";
 
-// Imagem 1080×1350 (formato retrato do WhatsApp/Instagram) com os 4 times.
+// Imagem 1080×1350 (formato retrato do WhatsApp/Instagram) com os times sorteados.
 
 export async function GET() {
   await connection(); // sempre gera na hora, com a lista atual
@@ -15,6 +15,7 @@ export async function GET() {
     logoDataUrl(),
   ]);
   const g = groupBoard(board.entries);
+  const mode = board.round.matchup?.gk_mode;
 
   return new ImageResponse(
     (
@@ -33,26 +34,37 @@ export async function GET() {
           </div>
         </div>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 24, marginTop: 40, flex: 1 }}>
-          {TEAMS.map((t) => {
+        {mode === "fixed" && g.fixedGks.length > 0 && (
+          <div style={{ display: "flex", fontSize: 30, fontWeight: 700, marginTop: 32 }}>
+            🧤 Goleiros fixos: {g.fixedGks.map((e) => e.name).join(" e ")}
+          </div>
+        )}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 24, marginTop: mode === "fixed" ? 24 : 40, flex: 1 }}>
+          {teamsOf(board.round, g.byTeam).map((t) => {
             const meta = TEAM_META[t];
             const bg = { preto: "#111111", azul: "#2f6fed", verde: "#2e9e44", amarelo: "#f2c230" }[t];
             const fg = t === "amarelo" ? "#111" : "#fff";
             const ring = t === "preto" ? "#f2f2ee" : bg;
             const members = g.byTeam[t];
             const gk = members.find((m) => m.position === "gk");
+            const missing = mode ? missingIn(members, mode) : 0;
             return (
               <div key={t} style={{ width: 472, display: "flex", flexDirection: "column", border: `4px solid ${ring}`, borderRadius: 22, overflow: "hidden", background: "#141414" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: bg, color: fg, padding: "14px 22px" }}>
                   <span style={{ fontFamily: "Permanent Marker", fontSize: 44 }}>{meta.label}</span>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", padding: "12px 22px", fontSize: 30, gap: 6 }}>
-                  <div style={{ display: "flex", fontWeight: 700, color: gk ? "#f2f2ee" : "#f5a524" }}>
-                    {gk ? `🧤 ${gk.name}` : "🧤 revezamento"}
-                  </div>
+                  {mode !== "fixed" && (
+                    <div style={{ display: "flex", fontWeight: 700, color: gk ? "#f2f2ee" : "#f5a524" }}>
+                      {gk ? `🧤 ${gk.name}` : mode === "teams" ? "🧤 vem de quem perder" : "🧤 revezamento"}
+                    </div>
+                  )}
                   {members.filter((m) => m.position === "field").map((m) => (
                     <div key={m.id} style={{ display: "flex" }}>{m.name}</div>
                   ))}
+                  {missing > 0 && (
+                    <div style={{ display: "flex", fontSize: 24, color: "#f5a524" }}>faltam {missing}, completa com quem perder</div>
+                  )}
                 </div>
               </div>
             );

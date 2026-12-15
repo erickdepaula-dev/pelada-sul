@@ -3,7 +3,7 @@ import { FormEvent, useState } from "react";
 import { Field } from "@/components/SignupForm";
 import { Alert, Button, Card, Chip, cx, PositionChip, SectionTitle, TeamDot } from "@/components/ui";
 import { fmtDateTime, fmtDateTitle, maskPhone, waLink } from "@/lib/format";
-import { AdminBoard, Entry, groupBoard, LIMITS, Position, Team, TEAM_META, TEAMS } from "@/lib/types";
+import { AdminBoard, Entry, groupBoard, LIMITS, Position, Team, TEAM_META, TEAMS, teamsOf } from "@/lib/types";
 import { useAction } from "./useAction";
 
 const STATUS_LABEL = {
@@ -18,6 +18,8 @@ export function messageFor(e: Entry, gameAt: string) {
   const when = fmtDateTime(gameAt);
   if (e.slot === "confirmed" && e.team)
     return `Oi, ${e.name}! Você está no time ${TEAM_META[e.team].label} na pelada de ${when}. Bom jogo! ⚽`;
+  if (e.slot === "confirmed" && e.fixed_gk)
+    return `Oi, ${e.name}! Você é goleiro fixo na pelada de ${when}. Bom jogo! ⚽`;
   if (e.slot === "confirmed") return `Oi, ${e.name}! Você está confirmado na pelada de ${when}. ⚽`;
   return `Oi, ${e.name}! Você está em ${e.wait_pos}º na lista de espera da pelada de ${when}. Aviso se abrir vaga.`;
 }
@@ -37,7 +39,8 @@ export function RoundTab({ board, refresh, onOpenCourt }: { board: AdminBoard; r
     setMissingGk(res && !res.ok ? res.missing_gk ?? null : null);
   }
 
-  const gkShort = LIMITS.gk - g.gks.length;
+  // Com 2 ou mais goleiros o sorteio roda sozinho (2 = goleiros fixos); com menos, pede revezamento.
+  const gkShort = 2 - g.gks.length;
   const claimedCount = entries.filter((e) => e.payment === "claimed").length;
 
   return (
@@ -59,8 +62,8 @@ export function RoundTab({ board, refresh, onOpenCourt }: { board: AdminBoard; r
         {gkShort > 0 && round.status !== "cancelled" && (
           <div className="mt-3">
             <Alert tone="warning">
-              Faltam {gkShort} goleiro{gkShort > 1 ? "s" : ""}. Mude alguém da linha para o gol (toque no jogador)
-              ou sorteie com revezamento.
+              Falta{gkShort > 1 ? "m" : ""} {gkShort} goleiro{gkShort > 1 ? "s" : ""} (o mínimo é 2, fixos um em cada gol).
+              Mude alguém da linha para o gol (toque no jogador) ou sorteie com revezamento.
             </Alert>
           </div>
         )}
@@ -121,9 +124,12 @@ export function RoundTab({ board, refresh, onOpenCourt }: { board: AdminBoard; r
       <AddPlayer roundId={round.id} refresh={refresh} />
 
       {drawn ? (
-        TEAMS.map((t) => (
-          <EntryGroup key={t} title={<><TeamDot team={t} /> {TEAM_META[t].label}</>} entries={g.byTeam[t]} board={board} refresh={refresh} />
-        ))
+        <>
+          {g.fixedGks.length > 0 && <EntryGroup title="🧤 Goleiros fixos" entries={g.fixedGks} board={board} refresh={refresh} />}
+          {teamsOf(round, g.byTeam).map((t) => (
+            <EntryGroup key={t} title={<><TeamDot team={t} /> {TEAM_META[t].label}</>} entries={g.byTeam[t]} board={board} refresh={refresh} />
+          ))}
+        </>
       ) : (
         <>
           <EntryGroup title="Goleiros" entries={g.gks} board={board} refresh={refresh} />
@@ -228,10 +234,15 @@ function AdminRow({ e, board, refresh }: { e: Entry; board: AdminBoard; refresh:
             <select
               aria-label="Trocar time"
               className="h-9 rounded-[var(--radius-input)] border border-line bg-elevated px-2 text-sm"
-              value={e.team ?? ""}
-              onChange={(ev) => run("team", "admin_set_team", { p_signup: e.id, p_team: ev.target.value || null })}
+              value={e.fixed_gk ? "fixo" : e.team ?? ""}
+              onChange={(ev) =>
+                ev.target.value === "fixo"
+                  ? run("team", "admin_set_fixed_gk", { p_signup: e.id })
+                  : run("team", "admin_set_team", { p_signup: e.id, p_team: ev.target.value || null })
+              }
             >
               <option value="">Sem time (espera)</option>
+              {e.position === "gk" && <option value="fixo">Goleiro fixo</option>}
               {TEAMS.map((t: Team) => <option key={t} value={t}>{TEAM_META[t].label}</option>)}
             </select>
           )}
@@ -242,7 +253,7 @@ function AdminRow({ e, board, refresh }: { e: Entry; board: AdminBoard; refresh:
             </a>
           )}
           <Button size="sm" variant="danger" loading={busy === "rm"}
-            onClick={() => confirm(`Remover ${e.name}?${e.team ? " O 1º da espera entra no lugar." : ""}`) && run("rm", "admin_remove", { p_signup: e.id })}>
+            onClick={() => confirm(`Remover ${e.name}?${e.team || e.fixed_gk ? " O 1º da espera entra no lugar." : ""}`) && run("rm", "admin_remove", { p_signup: e.id })}>
             Remover
           </Button>
           {error && <Alert tone="danger">{error}</Alert>}

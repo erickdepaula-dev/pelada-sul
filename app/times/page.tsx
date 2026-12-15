@@ -2,13 +2,14 @@
 import { useState } from "react";
 import { PlayerList } from "@/components/PlayerList";
 import { DrawReveal } from "@/components/DrawReveal";
+import { LiveGame } from "@/components/LiveGame";
 import { Alert, Brand, Button, Card } from "@/components/ui";
 import { fmtDateTime, fmtDateTitle } from "@/lib/format";
-import { Board, groupBoard, TEAM_META, TEAMS } from "@/lib/types";
+import { Board, groupBoard, missingIn, TEAM_META, teamsOf } from "@/lib/types";
 import { useBoard } from "@/lib/useBoard";
 
 export default function TimesPage() {
-  const { board, error } = useBoard();
+  const { board, error, refresh } = useBoard();
 
   if (!board) return (<><Brand subtitle="Times da semana" />{error && <Alert tone="danger">{error}</Alert>}</>);
 
@@ -29,6 +30,7 @@ export default function TimesPage() {
         </Card>
       ) : (
         <>
+          <LiveGame board={board} refresh={refresh} />
           <DrawReveal board={board} />
           <ShareButtons board={board} />
           <PlayerList title="Lista de espera" entries={g.waitlist} waitlist emptyText="Ninguém na espera." />
@@ -41,11 +43,18 @@ export default function TimesPage() {
 function teamsAsText(board: Board) {
   const g = groupBoard(board.entries);
   const lines = [`⚽ *Pelada SUL — ${fmtDateTime(board.round.game_at)}*`, ""];
-  for (const t of TEAMS) {
+  const mode = board.round.matchup?.gk_mode;
+  if (mode === "fixed" && g.fixedGks.length) lines.push(`🧤 *Goleiros fixos:* ${g.fixedGks.map((e) => e.name).join(" e ")}`, "");
+  for (const t of teamsOf(board.round, g.byTeam)) {
     lines.push(`*${TEAM_META[t].label.toUpperCase()}*`);
     for (const m of g.byTeam[t]) lines.push(`${m.position === "gk" ? "🧤" : "•"} ${m.name}`);
+    const missing = mode ? missingIn(g.byTeam[t], mode) : 0;
+    if (missing) lines.push(`_faltam ${missing} — completa com quem perder_`);
     lines.push("");
   }
+  const m = board.round.matchup;
+  if (m) lines.push(`*1º jogo:* ${m.first.map((t) => TEAM_META[t].label).join(" × ")}` +
+    (m.queue.length ? ` · depois: ${m.queue.map((t) => TEAM_META[t].label).join(", ")}` : ""), "");
   if (g.waitlist.length) lines.push(`*Espera:* ${g.waitlist.map((w) => w.name).join(", ")}`);
   return lines.join("\n").trim();
 }

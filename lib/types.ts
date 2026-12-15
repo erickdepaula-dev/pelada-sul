@@ -6,6 +6,8 @@ export type Payment = "pending" | "claimed" | "confirmed" | "exempt";
 export type RoundStatus = "open" | "closed" | "drawn" | "played" | "cancelled";
 
 export const LIMITS = { gk: 4, field: 24, waitlist: 6 } as const;
+/** Jogadores de linha num time completo. */
+export const TEAM_FIELD = 6;
 
 export const TEAM_META: Record<Team, { label: string; bg: string; fg: string; ring: string }> = {
   preto: { label: "Preto", bg: "var(--team-preto)", fg: "var(--chalk)", ring: "var(--chalk)" },
@@ -19,6 +21,8 @@ export interface Entry {
   name: string;
   position: Position;
   team: Team | null;
+  /** Goleiro fixo (com 2 goleiros: um em cada gol, sem time). */
+  fixed_gk?: boolean;
   slot: Slot;
   wait_pos: number | null;
   is_monthly: boolean;
@@ -42,8 +46,40 @@ export interface Round {
   rotation_ok: boolean;
   drawn_at: string | null;
   note: string;
-  /** Confronto "quem ganha fica": 1º jogo e ordem da fila. */
-  matchup?: { first: Team[]; queue: Team[] } | null;
+  /** Confronto "quem ganha fica": 1º jogo, ordem da fila e o andamento dos jogos. */
+  matchup?: Matchup | null;
+}
+
+/** teams: goleiro em cada time · fixed: 2 goleiros fixos, um em cada gol · rotation: revezamento. */
+export type GkMode = "teams" | "fixed" | "rotation";
+
+export interface GameState {
+  field: Team[];
+  queue: Team[];
+  /** Quem completa cada time em campo (ids de inscrição, emprestados do time que perdeu). */
+  loans: Partial<Record<Team, string[]>>;
+  game: number;
+}
+
+export interface Matchup {
+  first: Team[];
+  queue: Team[];
+  gk_mode?: GkMode;
+  state?: GameState;
+  games?: { n: number; winner: Team; loser: Team; entering: Team; lent: Partial<Record<Team, string[]>>; at: string }[];
+}
+
+/** Times que entraram no sorteio, na ordem do confronto. */
+export function teamsOf(round: Round, byTeam: Record<Team, Entry[]>): Team[] {
+  const m = round.matchup;
+  return m ? [...m.first, ...m.queue] : TEAMS.filter((t) => byTeam[t].length > 0);
+}
+
+/** Quantos faltam para o time ficar completo (6 de linha + goleiro, quando o goleiro é do time). */
+export function missingIn(members: Entry[], mode: GkMode | undefined) {
+  const field = members.filter((m) => m.position === "field").length;
+  const gk = members.some((m) => m.position === "gk");
+  return Math.max(0, TEAM_FIELD - field) + (mode === "teams" && !gk ? 1 : 0);
 }
 
 export interface PublicSettings {
@@ -79,6 +115,7 @@ export function groupBoard(entries: Entry[]) {
   const confirmed = entries.filter((e) => e.slot === "confirmed");
   return {
     gks: confirmed.filter((e) => e.position === "gk"),
+    fixedGks: confirmed.filter((e) => e.fixed_gk),
     field: confirmed.filter((e) => e.position === "field"),
     waitlist: entries.filter((e) => e.slot !== "confirmed").sort((a, b) => (a.wait_pos ?? 99) - (b.wait_pos ?? 99)),
     byTeam: Object.fromEntries(

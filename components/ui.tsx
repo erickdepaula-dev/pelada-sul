@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { ButtonHTMLAttributes, ReactNode } from "react";
-import { Entry, Team, TEAM_META } from "@/lib/types";
+import { Entry, GkMode, missingIn, Team, TEAM_META } from "@/lib/types";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -154,6 +154,8 @@ export function TeamCard({
   index = 0,
   highlightMine = true,
   visible,
+  gkMode,
+  lent = [],
 }: {
   team: Team;
   members: Entry[];
@@ -161,13 +163,20 @@ export function TeamCard({
   highlightMine?: boolean;
   /** Durante a revelação: quantos jogadores (goleiro primeiro) já apareceram. */
   visible?: number;
+  /** Como ficam os goleiros neste sorteio (sem valor: sorteios antigos, goleiro por time ou revezamento). */
+  gkMode?: GkMode;
+  /** Jogadores de outro time que estão completando este (só no jogo em andamento). */
+  lent?: Entry[];
 }) {
   const meta = TEAM_META[team];
-  const gk = members.find((m) => m.position === "gk");
+  const ownGk = members.find((m) => m.position === "gk");
+  const gk = ownGk ?? lent.find((m) => m.position === "gk");
   const field = members.filter((m) => m.position === "field");
+  const lentField = lent.filter((m) => m.position === "field");
   const shown = visible ?? members.length;
-  const gkShown = !gk || shown >= 1;
-  const fieldShown = Math.max(0, shown - (gk ? 1 : 0));
+  const gkShown = !ownGk || shown >= 1;
+  const fieldShown = Math.max(0, shown - (ownGk ? 1 : 0));
+  const missing = gkMode ? missingIn([...members, ...lent], gkMode) : 0;
   return (
     <article
       className="drop-in overflow-hidden rounded-[var(--radius-card)] border-2 bg-surface"
@@ -176,19 +185,26 @@ export function TeamCard({
     >
       <header className="flex items-center justify-between px-3 py-2" style={{ background: meta.bg, color: meta.fg }}>
         <h3 className="font-brush text-2xl leading-none">{meta.label}</h3>
-        <span className="text-xs font-semibold opacity-80">{members.length} jogadores</span>
+        <span className="text-xs font-semibold opacity-80">{members.length + lent.length} jogadores</span>
       </header>
       <ul className="divide-y divide-line text-[15px]">
-        <li className="flex items-center gap-2 bg-white/[0.03] px-3 py-2">
-          <span aria-hidden>🧤</span>
-          {!gkShown ? (
-            <Pending />
-          ) : gk ? (
-            <span key={gk.id} className={cx("drop-in font-semibold", highlightMine && gk.mine && "text-lime")}>{gk.name}</span>
-          ) : (
-            <span className="text-warning italic">Sem goleiro — revezamento</span>
-          )}
-        </li>
+        {gkMode !== "fixed" && (
+          <li className="flex items-center gap-2 bg-white/[0.03] px-3 py-2">
+            <span aria-hidden>🧤</span>
+            {!gkShown ? (
+              <Pending />
+            ) : gk ? (
+              <span key={gk.id} className={cx("drop-in font-semibold", highlightMine && gk.mine && "text-lime")}>
+                {gk.name}
+                {gk.team && gk.team !== team && <LentTag team={gk.team} />}
+              </span>
+            ) : gkMode === "teams" ? (
+              <span className="text-warning italic">Sem goleiro — vem de quem perder</span>
+            ) : (
+              <span className="text-warning italic">Sem goleiro — revezamento</span>
+            )}
+          </li>
+        )}
         {field.map((m, i) =>
           i < fieldShown ? (
             <li key={m.id} className={cx("drop-in px-3 py-1.5", highlightMine && m.mine && "font-semibold text-lime")}>
@@ -200,8 +216,28 @@ export function TeamCard({
             </li>
           ),
         )}
+        {lentField.map((m) => (
+          <li key={m.id} className={cx("drop-in px-3 py-1.5", highlightMine && m.mine && "font-semibold text-lime")}>
+            {m.name}
+            {m.team && <LentTag team={m.team} />}
+          </li>
+        ))}
+        {missing > 0 && shown >= members.length && (
+          <li className="px-3 py-1.5 text-sm text-warning italic">
+            Falta{missing > 1 ? "m" : ""} {missing} — completa com quem perder
+          </li>
+        )}
       </ul>
     </article>
+  );
+}
+
+/** Marca um jogador que está emprestado de outro time. */
+function LentTag({ team }: { team: Team }) {
+  return (
+    <span className="ml-2 inline-flex items-center gap-1 text-xs font-normal text-muted">
+      <TeamDot team={team} /> do {TEAM_META[team].label}
+    </span>
   );
 }
 

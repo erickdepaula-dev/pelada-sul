@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Alert, Brand, Card, Chip, TeamCard } from "@/components/ui";
 import { fmtDateTitle } from "@/lib/format";
 import { rpc } from "@/lib/supabase";
-import { Entry, groupBoard, Round, TEAMS } from "@/lib/types";
+import { Entry, groupBoard, Round, teamsOf } from "@/lib/types";
 
 type Past = { round: Round; entries: Entry[] };
 
@@ -36,7 +36,12 @@ export default function HistoricoPage() {
               </button>
               {expanded && (
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {TEAMS.map((t) => <TeamCard key={t} team={t} members={g.byTeam[t]} highlightMine={false} />)}
+                  {g.fixedGks.length > 0 && (
+                    <p className="text-sm sm:col-span-2">🧤 Goleiros fixos: {g.fixedGks.map((e) => e.name).join(" e ")}</p>
+                  )}
+                  {teamsOf(round, g.byTeam).map((t) => (
+                    <TeamCard key={t} team={t} members={g.byTeam[t]} highlightMine={false} gkMode={round.matchup?.gk_mode} />
+                  ))}
                 </div>
               )}
             </Card>
